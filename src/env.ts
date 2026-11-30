@@ -8,6 +8,12 @@ const schema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
   NEXT_PUBLIC_APP_URL: z.url().default("http://localhost:3000"),
+  ANTHROPIC_API_KEY: z.string().trim().optional(),
+  ANTHROPIC_MODEL: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9][a-z0-9-]+$/)
+    .default("claude-haiku-5-5"),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -37,4 +43,6 @@ export const env = parseEnv({
   NODE_ENV: process.env.NODE_ENV,
   // Referenced statically so Next.js can inline it into client bundles.
   NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+  ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
+  ANTHROPIC_MODEL: process.env.ANTHROPIC_MODEL,
 });
