@@ -1,9 +1,9 @@
 # Repostr
 
-Paste a YouTube link, podcast episode, or transcript and get ready-to-post
-content for X, LinkedIn, Threads, Bluesky, and newsletters in your own voice,
-then schedule it. See [PLAN.md](PLAN.md) for the product brief and milestones,
-and [DECISIONS.md](DECISIONS.md) for deviations from it.
+Paste a transcript and create editable drafts for LinkedIn, X, and newsletters.
+Each draft links to a source excerpt, updates its character count while you edit,
+and can be copied from the studio. The product roadmap and implementation
+decisions live in [PLAN.md](PLAN.md) and [DECISIONS.md](DECISIONS.md).
 
 ## Requirements
 
@@ -15,14 +15,17 @@ and [DECISIONS.md](DECISIONS.md) for deviations from it.
 
 ```bash
 npm ci
-cp .env.example .env.local   # then fill in values
 npm run dev                  # http://localhost:3000
 ```
 
-Environment variables are validated at startup by [src/env.ts](src/env.ts).
-If one is missing or malformed, `npm run dev` and `npm run build` fail and
-print the variable name (never its value). To add a variable, add it to the
-schema in `src/env.ts` and to `.env.example`.
+The studio starts in local preview mode. **Try sample** loads an example transcript
+and one preview per format. A full batch with all three formats produces
+four LinkedIn drafts, four X posts, and two newsletter drafts.
+
+For Claude generation, copy `.env.example` to `.env.local`, fill in the server-side
+`ANTHROPIC_API_KEY`, and restart Repostr. The button changes to **Draft with Claude**.
+The default model is Claude Haiku 5.5. Configuration is validated at startup.
+[Environment schema](src/env.ts) · [Integration notes](docs/integrations.md)
 
 ## Scripts
 
@@ -32,6 +35,7 @@ schema in `src/env.ts` and to `.env.example`.
 | `npm run build`        | Production build                                 |
 | `npm start`            | Serve the production build                       |
 | `npm test`             | Run unit tests once (Vitest)                     |
+| `npm run test:e2e`     | Exercise the production studio in Chromium       |
 | `npm run test:watch`   | Run unit tests in watch mode                     |
 | `npm run lint`         | ESLint                                           |
 | `npm run format`       | Format everything with Prettier                  |
@@ -39,12 +43,13 @@ schema in `src/env.ts` and to `.env.example`.
 | `npm run typecheck`    | TypeScript type check                            |
 | `npm run check`        | Lint + format check + typecheck + tests (pre-PR) |
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, format
-check, typecheck, tests, and build on every push to `main` and every pull
-request.
+CI runs lint, formatting, type checks, unit tests, a production build, and browser
+tests on pushes to `main` and pull requests. To run browser checks locally, run
+`npm run build`, `npx playwright install chromium`, then `npm run test:e2e`.
+The tests start the production build on a temporary local server with preview mode.
+[CI definition](.github/workflows/ci.yml)
 
 ## Stack
 
-Next.js (App Router) + TypeScript + Tailwind, zod for env validation, Vitest
-for tests. Database, auth, payments, AI, and jobs are added in later
-milestones per PLAN.md.
+Next.js App Router, TypeScript, Tailwind, Zod, Claude Messages with structured
+outputs, Vitest, and Playwright.
