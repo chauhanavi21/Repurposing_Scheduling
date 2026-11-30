@@ -25,6 +25,14 @@ the key on the server and holds drafted content in the current browser tab.
 server. Anthropic's commercial terms and usage policy govern its service.
 [Commercial terms](https://www.anthropic.com/legal/commercial-terms) · [Usage policy](https://www.anthropic.com/legal/aup)
 
+## Caption sources
+
+The browser previews caption uploads locally. On generation, the draft endpoint
+receives the caption contents and validates the cues again. It attaches the
+time span of the contributing cues to each cited excerpt. For Claude calls,
+Repostr sends dialogue and the existing source IDs, then resolves each cited ID
+to a time range in the server response.
+
 ## Format limits
 
 The editor and API share the same counting rules. X uses the documented weighted

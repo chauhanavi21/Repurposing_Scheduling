@@ -6,12 +6,17 @@ import {
   useEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type MouseEvent,
 } from "react";
+import { DraftError } from "@/repurpose/errors";
 import { exampleTranscript } from "@/repurpose/example";
 import { platformIds, platforms, type Platform } from "@/repurpose/platforms";
 import {
+  captionFileMaxBytes,
+  captionFormats,
   transcriptLimits,
+  type CaptionFile,
   type DraftRequest,
   type DraftResponse,
   type GenerationMode,
@@ -20,19 +25,33 @@ import {
 const number = new Intl.NumberFormat("en-US");
 const DraftEditor = lazy(() => import("./draft-editor"));
 
+type CaptionUpload = {
+  name: string;
+  file: CaptionFile;
+  characterCount: number;
+  cueCount: number;
+  preview: { time: string; text: string }[];
+};
+
 export default function DraftStudio() {
   const [transcript, setTranscript] = useState("");
-  const [formats, setFormats] = useState<Platform[]>([...platformIds]);
-  const [mode, setMode] = useState<GenerationMode>("preview");
-  const [batch, setBatch] = useState<(DraftResponse & { id: number }) | null>(
+  const [captionUpload, setCaptionUpload] = useState<CaptionUpload | null>(
     null,
   );
+  const [readingCaptions, setReadingCaptions] = useState(false);
+  const [formats, setFormats] = useState<Platform[]>([...platformIds]);
+  const [mode, setMode] = useState<GenerationMode>("preview");
+  const [batch, setBatch] = useState<
+    (DraftResponse & { id: number; captionName?: string }) | null
+  >(null);
   const [generating, setGenerating] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const request = useRef<AbortController | null>(null);
-  const characters = transcript.trim().length;
+  const captionInput = useRef<HTMLInputElement>(null);
+  const characters = captionUpload?.characterCount ?? transcript.trim().length;
   const valid =
+    !readingCaptions &&
     characters >= transcriptLimits.min &&
     characters <= transcriptLimits.max &&
     formats.length > 0;
@@ -51,7 +70,7 @@ export default function DraftStudio() {
     };
   }, []);
 
-  async function run(input: DraftRequest) {
+  async function run(input: DraftRequest, captionName?: string) {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
@@ -75,7 +94,11 @@ export default function DraftStudio() {
         setNotice("");
         return;
       }
-      setBatch((previous) => ({ ...result, id: (previous?.id ?? 0) + 1 }));
+      setBatch((previous) => ({
+        ...result,
+        id: (previous?.id ?? 0) + 1,
+        captionName,
+      }));
       setNotice(`${result.drafts.length} drafts ready.`);
     } catch {
       if (request.current === controller) {
@@ -98,7 +121,64 @@ export default function DraftStudio() {
     setNotice("Drafting canceled.");
   }
 
+  async function loadCaptions(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file || readingCaptions || request.current) return;
+
+    setCaptionUpload(null);
+    setError("");
+    setNotice("");
+    const format = captionFormats.find((item) =>
+      file.name.toLowerCase().endsWith("." + item),
+    );
+    if (!format || file.size > captionFileMaxBytes) {
+      setError("Choose an .srt or .vtt file of 1 MB or less.");
+      return;
+    }
+
+    setReadingCaptions(true);
+    setNotice("Reading captions…");
+    try {
+      const [bytes, { parseCaptionFile, formatCaptionRange }] =
+        await Promise.all([file.arrayBuffer(), import("@/repurpose/captions")]);
+      const content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      const captionFile = { format, content };
+      const { cues, characterCount } = parseCaptionFile(captionFile);
+      setCaptionUpload({
+        name: file.name,
+        file: captionFile,
+        characterCount,
+        cueCount: cues.length,
+        preview: cues.slice(0, 3).map((cue) => {
+          const text = cue.text.match(/^.{1,240}/u)?.[0] ?? "";
+          return {
+            time: formatCaptionRange(cue),
+            text: text.length === cue.text.length ? text : text + "…",
+          };
+        }),
+      });
+    } catch (error) {
+      setError(
+        error instanceof DraftError
+          ? error.message
+          : "Couldn't read those captions. Choose a UTF-8 .srt or .vtt file.",
+      );
+    } finally {
+      setReadingCaptions(false);
+      setNotice("");
+    }
+  }
+
+  function removeCaptions() {
+    setCaptionUpload(null);
+    setError("");
+    setNotice("");
+    captionInput.current?.focus();
+  }
+
   function loadSample() {
+    setCaptionUpload(null);
     setTranscript(exampleTranscript);
     setFormats([...platformIds]);
     void run({
@@ -127,32 +207,84 @@ export default function DraftStudio() {
         aria-labelledby="transcript-heading"
         onSubmit={(event) => {
           event.preventDefault();
-          if (valid) void run({ transcript: transcript.trim(), formats, mode });
+          if (!valid) return;
+          const source = captionUpload
+            ? { captions: captionUpload.file }
+            : { transcript: transcript.trim() };
+          void run({ ...source, formats, mode }, captionUpload?.name);
         }}
       >
-        <div className="panel-heading">
+        <div className="panel-heading transcript-heading">
           <h2 id="transcript-heading">Transcript</h2>
-          <button
-            className="text-button"
-            type="button"
-            onClick={loadSample}
-            disabled={generating}
-          >
-            Try sample
-          </button>
+          <div className="source-actions">
+            <label className="secondary-button caption-picker">
+              {captionUpload ? "Replace captions" : "Upload captions"}
+              <input
+                ref={captionInput}
+                className="sr-only"
+                type="file"
+                accept=".srt,.vtt"
+                disabled={generating || readingCaptions}
+                onChange={(event) => void loadCaptions(event)}
+              />
+            </label>
+            <button
+              className="text-button"
+              type="button"
+              onClick={loadSample}
+              disabled={generating || readingCaptions}
+            >
+              Try sample
+            </button>
+          </div>
         </div>
-        <label className="sr-only" htmlFor="transcript">
-          Transcript text
-        </label>
-        <textarea
-          id="transcript"
-          className="editor transcript-editor"
-          placeholder="Paste your transcript here…"
-          value={transcript}
-          aria-describedby="transcript-length"
-          spellCheck={false}
-          onChange={(event) => setTranscript(event.target.value)}
-        />
+        {captionUpload ? (
+          <section className="caption-preview" aria-label="Caption preview">
+            <div className="caption-preview-heading">
+              <p className="caption-file-name">{captionUpload.name}</p>
+              <button
+                className="text-button"
+                type="button"
+                disabled={generating}
+                onClick={removeCaptions}
+              >
+                Remove
+                <span className="sr-only"> captions</span>
+              </button>
+            </div>
+            <p className="batch-note">
+              {number.format(captionUpload.cueCount)}{" "}
+              {captionUpload.cueCount === 1 ? "caption" : "captions"}
+              {captionUpload.cueCount > captionUpload.preview.length &&
+                " · first " +
+                  number.format(captionUpload.preview.length) +
+                  " shown"}
+            </p>
+            <ul>
+              {captionUpload.preview.map(({ time, text }, index) => (
+                <li key={index}>
+                  <span className="caption-time">{time}</span>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <>
+            <label className="sr-only" htmlFor="transcript">
+              Transcript text
+            </label>
+            <textarea
+              id="transcript"
+              className="editor transcript-editor"
+              placeholder="Paste your transcript here…"
+              value={transcript}
+              aria-describedby="transcript-length"
+              spellCheck={false}
+              onChange={(event) => setTranscript(event.target.value)}
+            />
+          </>
+        )}
         <div id="transcript-length" className="field-note">
           <span>
             {characters > transcriptLimits.max
@@ -227,7 +359,12 @@ export default function DraftStudio() {
           <Suspense
             fallback={<p className="status-note">Opening the editor…</p>}
           >
-            <DraftEditor key={batch.id} drafts={batch.drafts} edit={edit} />
+            <DraftEditor
+              key={batch.id}
+              drafts={batch.drafts}
+              captionName={batch.captionName}
+              edit={edit}
+            />
           </Suspense>
         ) : (
           <div className="empty-state">
@@ -240,7 +377,7 @@ export default function DraftStudio() {
               <i />
             </div>
             {!generating && (
-              <p>Paste a transcript or try the sample to get started.</p>
+              <p>Paste a transcript, upload captions, or try the sample.</p>
             )}
           </div>
         )}

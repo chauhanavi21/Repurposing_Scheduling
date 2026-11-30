@@ -5,13 +5,13 @@ import { DraftError } from "@/repurpose/errors";
 import { generateDrafts } from "@/repurpose/generate";
 import { draftRequest } from "@/repurpose/schema";
 import {
+  captionFileMaxBytes,
   generationTimeoutMs,
-  transcriptLimits,
   type DraftResponse,
   type GenerationMode,
 } from "@/repurpose/types";
 
-const MAX_BODY_BYTES = 6 * transcriptLimits.max + 1024;
+const MAX_BODY_BYTES = 2 * captionFileMaxBytes + 1024;
 const headers = { "Cache-Control": "no-store" };
 
 export async function GET() {
@@ -30,7 +30,7 @@ async function readJson(request: Request): Promise<unknown> {
   if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
     throw new DraftError(
       413,
-      "This transcript is too large. Try a shorter section.",
+      "This source is too large. Try a shorter section.",
     );
   }
   const reader = request.body?.getReader();
@@ -47,7 +47,7 @@ async function readJson(request: Request): Promise<unknown> {
         await reader.cancel();
         throw new DraftError(
           413,
-          "This transcript is too large. Try a shorter section.",
+          "This source is too large. Try a shorter section.",
         );
       }
       text += decoder.decode(value, { stream: true });
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
     if (!input.success) {
       throw new DraftError(
         400,
-        "Paste a transcript of 120–60,000 characters and select at least one format.",
+        "Paste a transcript or choose a caption file with 120–60,000 characters of dialogue, then select at least one format.",
       );
     }
     const mode: GenerationMode =
