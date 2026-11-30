@@ -7,6 +7,7 @@ describe("parseEnv", () => {
     expect(parseEnv({})).toEqual({
       NODE_ENV: "development",
       NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+      ANTHROPIC_MODEL: "claude-haiku-5-5",
     });
   });
 

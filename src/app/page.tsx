@@ -1,11 +1,32 @@
-// Placeholder until the M1 landing page and live demo box.
+import DraftStudio from "./draft-studio";
+
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-      <h1 className="text-4xl font-semibold tracking-tight">Repostr</h1>
-      <p className="max-w-md text-lg text-zinc-600 dark:text-zinc-400">
-        Turn one long-form piece into a week of posts, in your own voice.
-      </p>
-    </main>
+    <>
+      <header className="app-header">
+        <div className="shell">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            Repostr
+          </div>
+        </div>
+      </header>
+      <main className="shell studio-main">
+        <div className="studio-intro">
+          <h1>
+            Turn one transcript into <span>a week of posts.</span>
+          </h1>
+          <p>
+            Paste a transcript, choose your formats, and edit drafts with the
+            source beside you.
+          </p>
+        </div>
+        <DraftStudio />
+      </main>
+    </>
   );
 }

@@ -2,6 +2,16 @@
 
 Log of choices and deviations from PLAN.md. Newest first.
 
+## 2026-11-30 (Transcript studio)
+
+- The approved studio starts with pasted transcripts and LinkedIn, X, and
+  newsletter drafts. Claude calls use versioned prompts and structured output.
+  Repostr validates the final bodies and source IDs on the server.
+- The studio supports a local, template-based preview and a three-draft sample.
+  Live Claude generation is available when the server has an Anthropic API key.
+- Updated Next.js and its ESLint config to 16.4.6 after the baseline production
+  build reported an advisory in 16.4.1.
+
 ## 2026-10-15 (M0)
 
 ### Node 24 LTS as the target runtime; Vitest pinned to v4
