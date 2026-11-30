@@ -161,6 +161,17 @@ button:not(:disabled) {
   letter-spacing: -0.04em;
 }
 
+.transcript-heading,
+.source-actions {
+  flex-wrap: wrap;
+}
+
+.source-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .text-button,
 .secondary-button,
 .primary-button {
@@ -213,6 +224,21 @@ button:not(:disabled) {
   background: var(--tint);
 }
 
+.caption-picker {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.caption-picker:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.caption-picker:has(:disabled) {
+  color: var(--muted);
+  background: transparent;
+  cursor: default;
+}
+
 .editor,
 .draft-choice {
   display: block;
@@ -243,6 +269,38 @@ button:not(:disabled) {
 }
 .transcript-editor {
   min-height: 240px;
+}
+.caption-preview {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fcfbfe;
+  animation: enter 0.24s ease-out both;
+}
+.caption-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.caption-file-name {
+  font-size: 0.9rem;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.caption-preview li {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.caption-time {
+  color: var(--accent);
+  font-size: 0.77rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 620;
 }
 .draft-editor {
   min-height: 180px;
@@ -405,6 +463,9 @@ button:not(:disabled) {
   overflow-wrap: anywhere;
 }
 .source-excerpt figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
   font-size: 0.77rem;
   font-weight: 640;
   color: #503497;

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { formatCaptionRange } from "@/repurpose/captions";
 import { draftLength } from "@/repurpose/draft-length";
 import { platformIds, platforms, type Platform } from "@/repurpose/platforms";
 import type { Draft } from "@/repurpose/types";
@@ -7,9 +8,11 @@ const number = new Intl.NumberFormat("en-US");
 
 export default function DraftEditor({
   drafts,
+  captionName,
   edit,
 }: {
   drafts: Draft[];
+  captionName?: string;
   edit: (id: string, body: string) => void;
 }) {
   const [filter, setFilter] = useState<Platform | "all">("all");
@@ -120,7 +123,15 @@ export default function DraftEditor({
         {copied?.body === selected.body ? copied.text : ""}
       </p>
       <figure className="source-excerpt" id="source-excerpt">
-        <figcaption>Source excerpt</figcaption>
+        <figcaption>
+          <span>Source excerpt</span>
+          {selected.source.timeRange && (
+            <span className="caption-time">
+              {formatCaptionRange(selected.source.timeRange)}
+            </span>
+          )}
+        </figcaption>
+        {captionName && <p className="batch-note">{captionName}</p>}
         <blockquote>{selected.source.text}</blockquote>
       </figure>
     </div>
