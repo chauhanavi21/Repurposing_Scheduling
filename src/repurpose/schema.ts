@@ -1,20 +1,38 @@
 import { z } from "zod";
 import { platformIds, type Platform } from "./platforms";
-import { transcriptLimits, type DraftRequest } from "./types";
+import {
+  captionFileMaxBytes,
+  captionFormats,
+  transcriptLimits,
+  type DraftRequest,
+} from "./types";
 
-export const draftRequest = z.strictObject({
-  transcript: z
-    .string()
-    .trim()
-    .min(transcriptLimits.min)
-    .max(transcriptLimits.max),
+const requestFields = {
   formats: z
     .array(z.enum(platformIds))
     .min(1)
     .max(platformIds.length)
     .refine((value) => new Set(value).size === value.length),
   mode: z.enum(["preview", "claude", "sample"]).default("preview"),
-}) satisfies z.ZodType<DraftRequest>;
+};
+
+export const draftRequest = z.union([
+  z.strictObject({
+    ...requestFields,
+    transcript: z
+      .string()
+      .trim()
+      .min(transcriptLimits.min)
+      .max(transcriptLimits.max),
+  }),
+  z.strictObject({
+    ...requestFields,
+    captions: z.strictObject({
+      format: z.enum(captionFormats),
+      content: z.string().max(captionFileMaxBytes),
+    }),
+  }),
+]) satisfies z.ZodType<DraftRequest>;
 
 export const ideasOutput = z.strictObject({
   ideas: z.array(z.strictObject({ sourceId: z.string(), point: z.string() })),

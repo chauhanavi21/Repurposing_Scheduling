@@ -1,5 +1,6 @@
 import { extractIdeas, writeDrafts } from "../../prompts/v1";
 import type { GenerateJson } from "./anthropic";
+import { parseCaptionFile } from "./captions";
 import { DraftError } from "./errors";
 import { draftLength } from "./draft-length";
 import { platforms } from "./platforms";
@@ -9,8 +10,18 @@ import {
   providerSchema,
   type FormatRequest,
 } from "./schema";
-import { chunkExcerpts, excerptTranscript } from "./transcript";
-import type { Draft, DraftRequest, SourceExcerpt } from "./types";
+import {
+  chunkExcerpts,
+  excerptCaptions,
+  excerptTranscript,
+} from "./transcript";
+import {
+  transcriptLimits,
+  type CaptionFile,
+  type Draft,
+  type DraftRequest,
+  type SourceExcerpt,
+} from "./types";
 
 const draftSchema = providerSchema(draftsOutput);
 const ideaSchema = providerSchema(ideasOutput);
@@ -137,7 +148,7 @@ async function gatherIdeas(
       chunks.slice(start, start + 3).map(async (sources) => {
         const value = await generate({
           system: extractIdeas,
-          input: { sources },
+          input: { sources: sources.map(({ id, text }) => ({ id, text })) },
           schema: ideaSchema,
           maxTokens: 950,
           signal,
@@ -165,6 +176,16 @@ async function gatherIdeas(
   return ideas;
 }
 
+function timedExcerpts(file: CaptionFile) {
+  const { cues, characterCount } = parseCaptionFile(file);
+  if (characterCount < transcriptLimits.min)
+    throw new DraftError(
+      400,
+      "Choose captions with at least 120 characters of dialogue.",
+    );
+  return excerptCaptions(cues);
+}
+
 export async function generateDrafts(
   request: DraftRequest,
   generate: GenerateJson | undefined,
@@ -175,7 +196,10 @@ export async function generateDrafts(
     characterLimit: platforms[platform].limit,
     count: request.mode === "sample" ? 1 : platforms[platform].quantity,
   }));
-  const excerpts = excerptTranscript(request.transcript);
+  const excerpts =
+    "captions" in request
+      ? timedExcerpts(request.captions)
+      : excerptTranscript(request.transcript);
   if (request.mode !== "claude") return previewDrafts(formats, excerpts);
   if (!generate)
     throw new DraftError(

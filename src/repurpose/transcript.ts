@@ -1,31 +1,58 @@
-import type { SourceExcerpt } from "./types";
+import type { CaptionCue, SourceExcerpt } from "./types";
 
 const MAX_EXCERPT_LENGTH = 700;
 const CHUNK_LENGTH = 15_000;
 const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
 
-export function excerptTranscript(transcript: string): SourceExcerpt[] {
-  const excerpts: SourceExcerpt[] = [];
-  for (const { segment } of sentences.segment(transcript)) {
-    let remaining = segment.trim();
+function* excerptSpans(transcript: string) {
+  for (const { segment, index } of sentences.segment(transcript)) {
+    let remaining = segment.trimStart();
+    let start = index + segment.length - remaining.length;
+    remaining = remaining.trimEnd();
     while (remaining) {
-      let end = remaining.length;
-      if (end > MAX_EXCERPT_LENGTH) {
+      let length = remaining.length;
+      if (length > MAX_EXCERPT_LENGTH) {
         const head = remaining.slice(0, MAX_EXCERPT_LENGTH);
         const lastSpace = head.search(/\s\S*$/u);
-        end =
+        length =
           lastSpace > MAX_EXCERPT_LENGTH / 2 ? lastSpace : MAX_EXCERPT_LENGTH;
-        const last = remaining.charCodeAt(end - 1);
-        if (last >= 0xd800 && last <= 0xdbff) end--;
+        const last = remaining.charCodeAt(length - 1);
+        if (last >= 0xd800 && last <= 0xdbff) length--;
       }
-      excerpts.push({
-        id: `s${excerpts.length + 1}`,
-        text: remaining.slice(0, end).trimEnd(),
-      });
-      remaining = remaining.slice(end).trimStart();
+      const text = remaining.slice(0, length).trimEnd();
+      yield { text, start, end: start + text.length };
+      const rest = remaining.slice(length).trimStart();
+      start += remaining.length - rest.length;
+      remaining = rest;
     }
   }
-  return excerpts;
+}
+
+export function excerptTranscript(transcript: string): SourceExcerpt[] {
+  return Array.from(excerptSpans(transcript), ({ text }, index) => ({
+    id: `s${index + 1}`,
+    text,
+  }));
+}
+
+export function excerptCaptions(cues: CaptionCue[]): SourceExcerpt[] {
+  let offset = 0;
+  const spans = cues.map((cue) => {
+    const span = { ...cue, start: offset, end: offset + cue.text.length };
+    offset = span.end + 1;
+    return span;
+  });
+  const transcript = cues.map(({ text }) => text).join(" ");
+  let first = 0;
+  return Array.from(excerptSpans(transcript), ({ text, start, end }, index) => {
+    while (spans[first].end <= start) first++;
+    const { startMs } = spans[first];
+    let endMs = spans[first].endMs;
+    for (let i = first + 1; i < spans.length && spans[i].start < end; i++) {
+      endMs = Math.max(endMs, spans[i].endMs);
+    }
+    return { id: `s${index + 1}`, text, timeRange: { startMs, endMs } };
+  });
 }
 
 export function chunkExcerpts(excerpts: SourceExcerpt[]): SourceExcerpt[][] {

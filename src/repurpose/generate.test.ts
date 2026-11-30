@@ -114,6 +114,75 @@ describe("draft generation", () => {
     );
   });
 
+  it("attaches caption ranges without extra Claude calls or timing data in prompts", async () => {
+    const transcript = Array(25)
+      .fill(exampleTranscript.replace(/\s+/gu, " "))
+      .join(" ");
+    const formats = [...platformIds];
+    const provider = vi.fn<GenerateJson>(async ({ input }) => {
+      if (input && typeof input === "object" && "sources" in input) {
+        const [source] = input.sources as SourceExcerpt[];
+        return { ideas: [{ sourceId: source.id, point: "A grounded idea" }] };
+      }
+      const batch = input as {
+        formats: FormatRequest[];
+        material: { sourceId: string }[];
+      };
+      return {
+        drafts: exampleOutput(batch.formats, batch.material[0].sourceId),
+      };
+    });
+    const plain = await generateDrafts(
+      { transcript, formats, mode: "claude" },
+      provider,
+      signal,
+    );
+    expect(provider.mock.calls.length).toBeGreaterThan(1);
+    const requests = provider.mock.calls.slice();
+    provider.mockClear();
+    const drafts = await generateDrafts(
+      {
+        captions: {
+          format: "srt",
+          content: "1\n00:08:42,000 --> 00:09:01,000\n" + transcript,
+        },
+        formats,
+        mode: "claude",
+      },
+      provider,
+      signal,
+    );
+    expect(provider.mock.calls).toEqual(requests);
+    expect(drafts).toEqual(
+      plain.map((draft) => ({
+        ...draft,
+        source: {
+          ...draft.source,
+          timeRange: { startMs: 522000, endMs: 541000 },
+        },
+      })),
+    );
+  });
+
+  it("validates captions before sending any dialogue to the model", async () => {
+    const provider = vi.fn<GenerateJson>();
+    await expect(
+      generateDrafts(
+        {
+          captions: {
+            format: "srt",
+            content: "00:00:01,000 --> 00:00:02,000\nA short caption.",
+          },
+          formats: ["x"],
+          mode: "claude",
+        },
+        provider,
+        signal,
+      ),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(provider).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid references and weighted X lengths and repairs the batch once", async () => {
     const formats: FormatRequest[] = [
       { platform: "x", count: 4, characterLimit: 280 },
