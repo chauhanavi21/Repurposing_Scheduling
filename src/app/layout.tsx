@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Repostr",
   description:
-    "Repurpose one long-form piece into ready-to-post content, then schedule it.",
+    "Turn a transcript into editable, source-linked drafts for LinkedIn, X, and newsletters.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
