@@ -144,34 +144,38 @@ async function gatherIdeas(
 ) {
   const ideas: { sourceId: string; point: string; excerpt: string }[] = [];
   for (let start = 0; start < chunks.length; start += 3) {
-    const batch = await Promise.all(
-      chunks.slice(start, start + 3).map(async (sources) => {
-        const value = await generate({
-          system: extractIdeas,
-          input: { sources: sources.map(({ id, text }) => ({ id, text })) },
-          schema: ideaSchema,
-          maxTokens: 950,
-          signal,
-        });
-        const result = ideasOutput.safeParse(value);
-        const byId = new Map(sources.map((source) => [source.id, source.text]));
-        const supported = result.success
-          ? result.data.ideas.slice(0, 6).flatMap(({ sourceId, point }) => {
-              const excerpt = byId.get(sourceId);
-              if (!excerpt || !point.trim() || point.length > 350) return [];
-              return [{ sourceId, point: point.trim(), excerpt }];
-            })
-          : [];
-        return supported.length
-          ? supported
-          : sources.slice(0, 3).map(({ id, text }) => ({
-              sourceId: id,
-              point: text,
-              excerpt: text,
-            }));
-      }),
-    );
-    ideas.push(...batch.flat());
+    const batch = chunks.slice(start, start + 3).map(async (sources) => {
+      const value = await generate({
+        system: extractIdeas,
+        input: { sources: sources.map(({ id, text }) => ({ id, text })) },
+        schema: ideaSchema,
+        maxTokens: 950,
+        signal,
+      });
+      const result = ideasOutput.safeParse(value);
+      const byId = new Map(sources.map((source) => [source.id, source.text]));
+      const supported = result.success
+        ? result.data.ideas.slice(0, 6).flatMap(({ sourceId, point }) => {
+            const excerpt = byId.get(sourceId);
+            if (!excerpt || !point.trim() || point.length > 350) return [];
+            return [{ sourceId, point: point.trim(), excerpt }];
+          })
+        : [];
+      return supported.length
+        ? supported
+        : sources.slice(0, 3).map(({ id, text }) => ({
+            sourceId: id,
+            point: text,
+            excerpt: text,
+          }));
+    });
+    try {
+      ideas.push(...(await Promise.all(batch)).flat());
+    } catch (error) {
+      // Keep the batch slot occupied while sibling calls are still running.
+      await Promise.allSettled(batch);
+      throw error;
+    }
   }
   return ideas;
 }

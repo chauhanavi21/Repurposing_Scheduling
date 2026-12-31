@@ -114,6 +114,40 @@ describe("draft generation", () => {
     );
   });
 
+  it("waits for sibling provider calls when an extraction in the batch fails", async () => {
+    const transcript = Array.from({ length: 30 }, () => exampleTranscript).join(
+      "\n\n",
+    );
+    let release = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const provider = vi.fn<GenerateJson>();
+    provider.mockRejectedValueOnce(new Error("Extraction failed"));
+    provider.mockImplementation(async () => {
+      await pending;
+      return {};
+    });
+    let settled = false;
+    const work = generateDrafts(
+      { ...input, transcript, mode: "claude" },
+      provider,
+      signal,
+    ).finally(() => {
+      settled = true;
+    });
+    const result = expect(work).rejects.toThrow("Extraction failed");
+    try {
+      await vi.waitFor(() =>
+        expect(provider.mock.calls.length).toBeGreaterThan(1),
+      );
+      expect(settled).toBe(false);
+    } finally {
+      release();
+      await result;
+    }
+  });
+
   it("attaches caption ranges without extra Claude calls or timing data in prompts", async () => {
     const transcript = Array(25)
       .fill(exampleTranscript.replace(/\s+/gu, " "))
