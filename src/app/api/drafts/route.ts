@@ -13,6 +13,7 @@ import {
 
 const MAX_BODY_BYTES = 2 * captionFileMaxBytes + 1024;
 const headers = { "Cache-Control": "no-store" };
+let activeClaudeBatches = 0;
 
 export async function GET() {
   await connection();
@@ -78,8 +79,24 @@ export async function POST(request: Request) {
       mode === "claude" && env.ANTHROPIC_API_KEY
         ? anthropicGenerator(env.ANTHROPIC_API_KEY, env.ANTHROPIC_MODEL)
         : undefined;
-    const drafts = await generateDrafts(input.data, provider, signal);
-    return Response.json({ mode, drafts } satisfies DraftResponse, { headers });
+    if (
+      provider &&
+      activeClaudeBatches >= env.ANTHROPIC_MAX_CONCURRENT_BATCHES
+    ) {
+      return Response.json(
+        { error: "Claude drafting is busy. Try again in a few seconds." },
+        { status: 503, headers: { ...headers, "Retry-After": "3" } },
+      );
+    }
+    if (provider) activeClaudeBatches++;
+    try {
+      const drafts = await generateDrafts(input.data, provider, signal);
+      return Response.json({ mode, drafts } satisfies DraftResponse, {
+        headers,
+      });
+    } finally {
+      if (provider) activeClaudeBatches--;
+    }
   } catch (error) {
     if (timeout.aborted) {
       return Response.json(

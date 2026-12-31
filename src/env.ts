@@ -14,6 +14,11 @@ const schema = z.object({
     .trim()
     .regex(/^[a-z0-9][a-z0-9-]+$/)
     .default("claude-haiku-5-5"),
+  ANTHROPIC_MAX_CONCURRENT_BATCHES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(2),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -45,4 +50,6 @@ export const env = parseEnv({
   NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
   ANTHROPIC_MODEL: process.env.ANTHROPIC_MODEL,
+  ANTHROPIC_MAX_CONCURRENT_BATCHES:
+    process.env.ANTHROPIC_MAX_CONCURRENT_BATCHES,
 });

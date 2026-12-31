@@ -8,6 +8,7 @@ describe("parseEnv", () => {
       NODE_ENV: "development",
       NEXT_PUBLIC_APP_URL: "http://localhost:3000",
       ANTHROPIC_MODEL: "claude-haiku-5-5",
+      ANTHROPIC_MAX_CONCURRENT_BATCHES: 2,
     });
   });
 
@@ -15,9 +16,11 @@ describe("parseEnv", () => {
     const env = parseEnv({
       NODE_ENV: "production",
       NEXT_PUBLIC_APP_URL: "https://repostr.example",
+      ANTHROPIC_MAX_CONCURRENT_BATCHES: "5",
     });
     expect(env.NEXT_PUBLIC_APP_URL).toBe("https://repostr.example");
     expect(env.NODE_ENV).toBe("production");
+    expect(env.ANTHROPIC_MAX_CONCURRENT_BATCHES).toBe(5);
   });
 
   it("rejects invalid values and names the offending variable", () => {
