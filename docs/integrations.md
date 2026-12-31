@@ -13,6 +13,17 @@ Claude for drafting. It validates platform counts, length, duplicate text, and
 source IDs. The 55-second deadline covers both stages, including an allowed
 provider retry and one repair attempt for an invalid draft batch.
 
+Each server process admits up to `ANTHROPIC_MAX_CONCURRENT_BATCHES` Claude draft
+requests at once (default 2). A batch can run up to three provider calls in
+parallel while extracting ideas. When the server is full it returns HTTP 503
+with `Retry-After: 3`. Sample and preview mode have their own path and can still
+respond during a Claude burst. Set the per-process limit using the provider's
+quota and the number of running server instances.
+
+`npm test -- src/app/api/drafts/route.test.ts` checks a 12-request burst with a
+simulated provider. Two requests are admitted, ten get the retry response, and
+both a preview and a later Claude request succeed.
+
 Live requests require a Claude Platform API key with model access and available
 usage. As of November 30, 2026, the documented Claude Haiku 5.5 rates for prompts
 up to 100,000 tokens are $0.10 per million input tokens and $0.50 per million
